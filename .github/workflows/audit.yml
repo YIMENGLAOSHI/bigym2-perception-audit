@@ -37,6 +37,7 @@ jobs:
           assert len(blind) == 41, "无视觉 SR≥90 份数变化：%d" % len(blind)
           assert len(art) == len(blind), "无视觉满分策略并非全部落在关节家具任务"
           reach = [r for r in R if r["task"].startswith("reach_target")]
+          assert len(reach) == 62, "伸手任务程序份数变化：%d" % len(reach)
           assert sum(1 for r in reach if r["tier"] != "vision") == 0, "伸手任务出现非视觉程序"
           assert sum(1 for r in R if r.get("uses_time")) == 0, "出现使用真实时间的程序"
           print("断言通过：%d 份程序；无视觉 SR≥90 共 %d 份，全部位于关节家具任务；"
