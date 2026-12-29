@@ -20,28 +20,37 @@ jobs:
         run: python scripts/fetch_parallel.py
 
       - name: 生成交叉表
-        run: python scripts/crosstab.py | tee out/crosstab.txt
+        run: |
+          python scripts/crosstab.py | tee out/crosstab.txt
+          python scripts/reset_class.py | tee out/reset_class.txt
 
       - name: 断言 FINDINGS 的关键数字可复现
         run: |
           python - <<'PY'
-          import json, os
+          import json
           R = [json.loads(l) for l in open("out/classified.jsonl", encoding="utf-8")]
           assert len(R) == 389, "程序份数变了（上游可能更新）：%d" % len(R)
           assert sum(1 for r in R if r["tier"] == "unparsable") == 0, "出现无法解析的程序"
-          FIXED = {"dishwasher_close", "wall_cupboard_open", "wall_cupboard_close"}
-          blind = [r for r in R if r["tier"] in ("proprio_only", "no_perception")
-                   and not r.get("suspect") and r["success_rate"] >= 90]
-          art = [r for r in blind if any(k in r["task"] for k in
-                 ("drawer", "cupboard", "dishwasher"))]
+          FIXTURE = {"drawer_top_close", "drawer_top_open", "wall_cupboard_close",
+                     "wall_cupboard_open", "dishwasher_close"}
+          REACH = {"reach_target_single", "reach_target_dual", "reach_target_multi_modal"}
+          is_blind = lambda r: r["tier"] in ("proprio_only", "no_perception") and not r.get("suspect")
+          free = [r for r in R if r["task"] not in FIXTURE and r["task"] not in REACH]
+          fb = [r for r in free if is_blind(r)]
+          # 核心判据：被抓物体位置随机时，无视觉策略一份都做不成
+          assert len(fb) == 87, "freeobj 无视觉份数变化：%d" % len(fb)
+          assert sum(1 for r in fb if r["success_rate"] >= 50) == 0, "freeobj 出现无视觉 SR≥50"
+          assert max(r["success_rate"] for r in fb) <= 36.0, "freeobj 无视觉最高 SR 超过 36"
+          blind = [r for r in R if is_blind(r) and r["success_rate"] >= 90]
           assert len(blind) == 41, "无视觉 SR≥90 份数变化：%d" % len(blind)
-          assert len(art) == len(blind), "无视觉满分策略并非全部落在关节家具任务"
-          reach = [r for r in R if r["task"].startswith("reach_target")]
+          assert all(t in FIXTURE for t in {r["task"] for r in blind}), "无视觉满分策略溢出到非关节家具任务"
+          reach = [r for r in R if r["task"] in REACH]
           assert len(reach) == 62, "伸手任务程序份数变化：%d" % len(reach)
           assert sum(1 for r in reach if r["tier"] != "vision") == 0, "伸手任务出现非视觉程序"
           assert sum(1 for r in R if r.get("uses_time")) == 0, "出现使用真实时间的程序"
-          print("断言通过：%d 份程序；无视觉 SR≥90 共 %d 份，全部位于关节家具任务；"
-                "伸手任务 %d 份全部使用视觉" % (len(R), len(blind), len(reach)))
+          print("断言通过：%d 份程序；无视觉 SR≥90 共 %d 份且全部位于关节家具任务；"
+                "伸手任务 %d 份全部使用视觉；被抓物体随机任务无视觉 %d 份，SR≥50 为 0，最高 %.1f"
+                % (len(R), len(blind), len(reach), len(fb), max(r["success_rate"] for r in fb)))
           PY
 
       - uses: actions/upload-artifact@v4

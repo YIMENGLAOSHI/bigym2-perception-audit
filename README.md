@@ -4,7 +4,7 @@
 
 > 智能体自己决定用不用传感器——**这个决定对不对？**
 
-结论摘要见 [`FINDINGS.md`](FINDINGS.md)。一句话：**41 份不用任何外部感知却拿到 ≥90% 成功率的策略，100% 落在抽屉/柜门/洗碗机这类关节家具任务上；0 份落在需要知道物体位置的任务上。反过来，三个伸手任务的 62 份程序全部使用视觉。**
+结论摘要见 [`FINDINGS.md`](FINDINGS.md)。一句话：**决定智能体要不要用视觉的，不是任务的"固定/随机初值"标签，而是被随机化的量是否落在动作目标上**——在被抓物体位置随机的 225 份程序里，87 份无视觉策略**没有一份超过 36.0% 成功率**；而在目标位姿确定的关节家具任务上，41 份无视觉策略拿到 ≥90%。反过来，三个伸手任务的 62 份程序全部使用视觉。
 
 ## 数据
 
@@ -19,8 +19,9 @@
 ## 复现
 
 ```bash
-python scripts/fetch_parallel.py     # 8 线程抓取，实测 293 秒
-python scripts/crosstab.py           # 复现 FINDINGS 中全部表格
+python scripts/fetch_parallel.py     # 8 线程抓取（本机 293s，CI 4s）
+python scripts/crosstab.py           # 总体层级 + 复位×层级交叉表
+python scripts/reset_class.py        # fixture/reach/freeobj 分层与 0/87 判据
 ```
 
 **纯标准库，无第三方依赖，不需要 GPU / MuJoCo / 跑仿真。**
@@ -56,8 +57,9 @@ python scripts/crosstab.py           # 复现 FINDINGS 中全部表格
 ```
 scripts/fetch_classify.py   串行抓取 + 分类（含 classify 实现）
 scripts/fetch_parallel.py   并发抓取（实际使用）
-scripts/crosstab.py         交叉表与全部结论
-FINDINGS.md                 审计发现（含两条对我自己的方法论教训）
+scripts/crosstab.py         总体层级与复位×层级交叉表
+scripts/reset_class.py      fixture/reach/freeobj 分层与 0/87 核心判据
+FINDINGS.md                 审计发现（含四条对我自己的方法论教训）
 out/classified.jsonl        389 份程序的逐条判定
 out/MANIFEST.sha256         输入文件哈希清单
 raw/                        抓取的原始 policy.py（.gitignore 排除）
