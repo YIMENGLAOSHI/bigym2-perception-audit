@@ -47,7 +47,8 @@ python scripts/reset_class.py        # fixture/reach/freeobj 分层与 0/87 判�
 
 - 这是**静态源码审计**，不是重新评测成功率；
 - **不构成对 BiGym 2.0 的批评**——抽屉本来就可以盲关，本审计未发现成功率虚报；
-- 复位类型（`fixed` / `randomised`）**转录自论文 Limitations 原文**，未独立核实，且 `drawer_top_close` 的归类存疑（见 FINDINGS 第五节第 5 条）；
+- 复位类型（`fixed` / `randomised`）**转录自论文 Limitations 原文**，未独立核实，且 `drawer_top_close` 的归类存疑（见 FINDINGS 第五节第 4 条）；
+- 确定性维度经 AST 复核：389 份中 **0 份读真实时间、3 份使用随机且全部已显式播种**（`np.random.default_rng(seed)`），因此**不破坏固定 seed 评测的可复现性**。初版曾用子串匹配把这里的「3」报成「4 例缺陷」，已在 FINDINGS 3.2 留下修正记录；
 - 不做跨 agent 优劣排名；
 - 不推断真机表现（论文自述全部为仿真、单一冻结全身控制器）；
 - 证据等级 `machine_checked`。
@@ -59,7 +60,8 @@ scripts/fetch_classify.py   串行抓取 + 分类（含 classify 实现）
 scripts/fetch_parallel.py   并发抓取（实际使用）
 scripts/crosstab.py         总体层级与复位×层级交叉表
 scripts/reset_class.py      fixture/reach/freeobj 分层与 0/87 核心判据
-FINDINGS.md                 审计发现（含四条对我自己的方法论教训）
+scripts/export_checklist.py 随机调用行号与播种核验（FINDINGS 3.2 的证据）
+FINDINGS.md                 审计发现（含五条对我自己的方法论教训）
 out/classified.jsonl        389 份程序的逐条判定
 out/MANIFEST.sha256         输入文件哈希清单
 raw/                        抓取的原始 policy.py（.gitignore 排除）

@@ -23,6 +23,7 @@ jobs:
         run: |
           python scripts/crosstab.py | tee out/crosstab.txt
           python scripts/reset_class.py | tee out/reset_class.txt
+          python scripts/export_checklist.py | tee out/checklist.txt
 
       - name: 断言 FINDINGS 的关键数字可复现
         run: |
@@ -47,10 +48,20 @@ jobs:
           reach = [r for r in R if r["task"] in REACH]
           assert len(reach) == 62, "伸手任务程序份数变化：%d" % len(reach)
           assert sum(1 for r in reach if r["tier"] != "vision") == 0, "伸手任务出现非视觉程序"
+          # 3.2 节：确定性核验（AST 判据）
           assert sum(1 for r in R if r.get("uses_time")) == 0, "出现使用真实时间的程序"
+          rnd = [r for r in R if r.get("uses_random")]
+          assert len(rnd) == 3, "AST 判定使用随机的份数变化：%d" % len(rnd)
+          assert all(r.get("random_seeded") for r in rnd), "出现未播种随机——将破坏固定 seed 可复现性"
+          # 旧子串判据应命中 4，即比 AST 多 1 个假阳性；这条把判据本身的错误也锁住
+          assert sum(1 for r in R if r.get("uses_random_substr")) == 4, "旧子串判据命中数变化"
+          fp = [r for r in R if r.get("uses_random_substr") and not r.get("uses_random")]
+          assert len(fp) == 1, "子串假阳性份数变化：%d" % len(fp)
           print("断言通过：%d 份程序；无视觉 SR≥90 共 %d 份且全部位于关节家具任务；"
-                "伸手任务 %d 份全部使用视觉；被抓物体随机任务无视觉 %d 份，SR≥50 为 0，最高 %.1f"
-                % (len(R), len(blind), len(reach), len(fb), max(r["success_rate"] for r in fb)))
+                "伸手任务 %d 份全部使用视觉；被抓物体随机任务无视觉 %d 份，SR≥50 为 0，最高 %.1f；"
+                "0 份使用真实时间，%d 份使用随机且全部已播种（旧子串判据假阳性 %d 份）"
+                % (len(R), len(blind), len(reach), len(fb),
+                   max(r["success_rate"] for r in fb), len(rnd), len(fp)))
           PY
 
       - uses: actions/upload-artifact@v4

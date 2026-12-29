@@ -32,6 +32,40 @@ PRO_KEYS = {"low_dim_obs", "proprio", "proprioception"}
 VISION_CALLS = {"image", "observe", "depth", "get_image", "render"}
 DYN = {"getattr", "setattr", "eval", "exec", "__import__", "globals", "locals", "vars"}
 
+# 随机性判据（v2：AST 版）。
+# 旧版是子串匹配 "random." in src，实测把文里出现 "random." 却无任何随机调用的
+# 程序也算成使用随机（389 份里 1 例假阳性），故改为按 AST 调用点判定。
+RND_ATTRS = {"random", "randint", "choice", "choices", "shuffle", "sample", "uniform",
+             "gauss", "normal", "rand", "randn", "permutation", "beta", "binomial",
+             "poisson", "exponential", "random_sample", "default_rng", "RandomState"}
+RND_HOSTS = {"random", "np", "numpy"}
+
+
+def random_sites(tree, src):
+    """返回 (真实随机调用行, 播种行)。只认宿主为 random / np / numpy 的调用与属性。"""
+    rnd, seed = set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
+            host = getattr(n.func.value, "id", "") or getattr(n.func.value, "attr", "")
+            attr = n.func.attr
+            if host in RND_HOSTS:
+                if attr in RND_ATTRS:
+                    rnd.add(n.lineno)
+                if attr in ("seed", "default_rng", "RandomState"):
+                    seed.add(n.lineno)
+        elif isinstance(n, ast.Attribute) and n.attr in RND_ATTRS:
+            host = getattr(n.value, "id", "") or getattr(n.value, "attr", "")
+            if host in RND_HOSTS:
+                rnd.add(n.lineno)
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name.split(".")[0] == "random":
+                    rnd.add(n.lineno)
+        elif isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] == "random":
+            rnd.add(n.lineno)
+    return sorted(rnd), sorted(seed)
+
+
 
 def ensure_dirs():
     os.makedirs(os.path.join(RAW, "policies"), exist_ok=True)
@@ -124,12 +158,19 @@ def classify(src):
     if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in DYN for n in ast.walk(tree)):
         suspect.append("dynamic dispatch (getattr/eval) — static analysis may miss paths")
 
+    rnd_lines, seed_lines = random_sites(tree, src)
+
     return {
         "tier": tier, "cam_keys": cam_keys, "vision_calls": vision_calls, "img_attr": img_attr,
         "uses_cv2": uses_cv2, "proprio": proprio, "suspect": suspect,
         "nlines": src.count("\n"),
         "uses_time": bool(mods & {"time", "datetime"}) or "perf_counter" in calls,
-        "uses_random": bool(mods & {"random"}) or "np.random" in src or "random." in src,
+        # v2：AST 判定。旧子串判据保留为 *_substr，用于暴露两者差异。
+        "uses_random": bool(rnd_lines),
+        "random_lines": rnd_lines,
+        "random_seeded": bool(seed_lines),
+        "seed_lines": seed_lines,
+        "uses_random_substr": bool(mods & {"random"}) or "np.random" in src or "random." in src,
     }
 
 

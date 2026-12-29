@@ -73,11 +73,22 @@ for t in TIERS:
     if v:
         print("    %-16s %3d 份，SR≥90 占 %.1f%%" % (t, len(v), 100 * sum(1 for x in v if x >= 90) / len(v)))
 
-print("\n=== 四、自我声明核验（无 time / 无随机） ===")
+print("\n=== 四、自我声明核验（AST 判定；旧子串判据一并列出以暴露差异） ===")
 nt = sum(1 for r in ROWS if r.get("uses_time"))
 nr = sum(1 for r in ROWS if r.get("uses_random"))
-print("  使用 time/datetime 的程序：%d / %d" % (nt, len(ROWS)))
-print("  使用随机的程序            ：%d / %d" % (nr, len(ROWS)))
+ns = sum(1 for r in ROWS if r.get("uses_random_substr"))
+seeded = sum(1 for r in ROWS if r.get("uses_random") and r.get("random_seeded"))
+print("  使用 time/datetime/perf_counter 的程序：%d / %d" % (nt, len(ROWS)))
+print("  使用随机（AST 确认）的程序            ：%d / %d" % (nr, len(ROWS)))
+print("    其中已显式播种                      ：%d / %d" % (seeded, nr))
+print("    未播种（真正破坏可复现性）          ：%d / %d" % (nr - seeded, len(ROWS)))
+print("  旧子串判据命中（含假阳性）            ：%d / %d  → 假阳性 %d 份"
+      % (ns, len(ROWS), ns - nr))
+for r in ROWS:
+    if r.get("uses_random"):
+        print("      %s / %s / %s  SR=%.1f  随机行=%s  播种行=%s"
+              % (r["task"], r["agent"], r["session"], r["success_rate"],
+                 r.get("random_lines"), r.get("seed_lines")))
 
 print("\n=== 五、分类可靠性（suspect 标记）===")
 sus = [r for r in ROWS if r.get("suspect")]
