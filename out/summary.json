@@ -1,0 +1,9 @@
+{
+ "n": 389,
+ "tiers": {
+  "vision": 215,
+  "proprio_only": 156,
+  "no_perception": 18,
+  "unparsable": 0
+ }
+}

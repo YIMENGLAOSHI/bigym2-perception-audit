@@ -1,0 +1,5 @@
+raw/
+out/run.log
+out/run.err
+__pycache__/
+*.pyc
